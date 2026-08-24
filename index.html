@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Automated Financial Credit & Loan Decision Engine</title>
+  <meta name="description" content="AI-powered credit decision engine evaluating financial background to predict loan approval using machine learning models trained on the German Credit Risk dataset.">
+  
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- CSS -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Chart.js & Exported Model Metrics JS -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="models/model_export.js"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div class="brand-text">
+          <h1>CREDIT ENGINE AI</h1>
+          <p>Automated Loan Decision System</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="tab-single">
+          <i class="fa-solid fa-calculator"></i> Decision Engine
+        </button>
+        <button class="nav-tab" data-tab="tab-analytics">
+          <i class="fa-solid fa-chart-line"></i> Model Analytics
+        </button>
+        <button class="nav-tab" data-tab="tab-docs">
+          <i class="fa-solid fa-book"></i> Documentation
+        </button>
+      </nav>
+
+      <div class="status-pill" id="apiStatusPill">
+        <div class="status-dot"></div>
+        <span>Model Ready</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main>
+
+    <!-- TAB 1: Single Applicant Decision Engine -->
+    <section id="tab-single" class="tab-content active">
+      <div class="engine-grid">
+        
+        <!-- Applicant Form -->
+        <div class="glass-panel" style="padding: 1.5rem;">
+          <h2 class="section-title">
+            <i class="fa-solid fa-user-gear"></i> Applicant Financial Profile
+          </h2>
+
+          <!-- Quick Presets -->
+          <div class="presets-container">
+            <div class="presets-label">Quick Sample Profiles:</div>
+            <div class="preset-chips">
+              <div class="preset-chip" id="presetLowRisk">
+                <i class="fa-solid fa-user-check"></i> Low Risk Homeowner
+              </div>
+              <div class="preset-chip" id="presetYoung">
+                <i class="fa-solid fa-user-graduate"></i> First-Time Borrower
+              </div>
+              <div class="preset-chip" id="presetHighRisk">
+                <i class="fa-solid fa-triangle-exclamation"></i> High Risk Business
+              </div>
+              <div class="preset-chip" id="presetSenior">
+                <i class="fa-solid fa-user-tie"></i> Senior Retiree
+              </div>
+            </div>
+          </div>
+
+          <form id="loanForm">
+            <div class="form-grid">
+
+              <!-- Age -->
+              <div class="form-group">
+                <label for="inputAge">Age (Years)</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-cake-candles"></i>
+                  <input type="number" id="inputAge" min="18" max="90" value="45" required>
+                </div>
+              </div>
+
+              <!-- Sex -->
+              <div class="form-group">
+                <label for="inputSex">Gender</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-venus-mars"></i>
+                  <select id="inputSex" required>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Job -->
+              <div class="form-group">
+                <label for="inputJob">Employment Skill Level</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-briefcase"></i>
+                  <select id="inputJob" required>
+                    <option value="0">0 - Unskilled (Non-resident)</option>
+                    <option value="1">1 - Unskilled (Resident)</option>
+                    <option value="2" selected>2 - Skilled Employee / Official</option>
+                    <option value="3">3 - Highly Skilled / Executive</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Housing -->
+              <div class="form-group">
+                <label for="inputHousing">Housing Status</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-house"></i>
+                  <select id="inputHousing" required>
+                    <option value="own" selected>Own Property</option>
+                    <option value="rent">Rent</option>
+                    <option value="free">Free Accommodation</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Checking Account -->
+              <div class="form-group">
+                <label for="inputChecking">Checking Account Balance</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-wallet"></i>
+                  <select id="inputChecking" required>
+                    <option value="rich">Rich (&gt; 200 DM / High Balance)</option>
+                    <option value="moderate" selected>Moderate (0 - 200 DM / Medium Balance)</option>
+                    <option value="little">Little (&lt; 0 DM / Low Balance)</option>
+                    <option value="NA">No Checking Account</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Saving Accounts -->
+              <div class="form-group">
+                <label for="inputSaving">Savings Account Balance</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-piggy-bank"></i>
+                  <select id="inputSaving" required>
+                    <option value="rich">Rich (&gt; 1,000 DM / High Savings)</option>
+                    <option value="quite rich">Quite Rich (500 - 1,000 DM)</option>
+                    <option value="moderate" selected>Moderate (100 - 500 DM)</option>
+                    <option value="little">Little (&lt; 100 DM / Low Savings)</option>
+                    <option value="NA">No Savings Account</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Credit Amount -->
+              <div class="form-group">
+                <label for="inputAmount">Requested Loan Amount (€)</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-euro-sign"></i>
+                  <input type="number" id="inputAmount" min="200" max="25000" step="100" value="3500" required>
+                </div>
+              </div>
+
+              <!-- Duration -->
+              <div class="form-group">
+                <label for="inputDuration">Duration (Months)</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-clock"></i>
+                  <input type="number" id="inputDuration" min="4" max="72" value="18" required>
+                </div>
+              </div>
+
+              <!-- Purpose -->
+              <div class="form-group full-width">
+                <label for="inputPurpose">Loan Purpose</label>
+                <div class="input-wrapper">
+                  <i class="fa-solid fa-bullseye"></i>
+                  <select id="inputPurpose" required>
+                    <option value="car">Car Purchase</option>
+                    <option value="furniture/equipment" selected>Furniture / Equipment</option>
+                    <option value="radio/TV">Radio / Television</option>
+                    <option value="domestic appliances">Domestic Appliances</option>
+                    <option value="repairs">Repairs & Home Improvement</option>
+                    <option value="education">Education</option>
+                    <option value="business">Business Investment</option>
+                    <option value="vacation/others">Vacation / Other</option>
+                  </select>
+                </div>
+              </div>
+
+            </div>
+
+            <button type="submit" class="btn-primary" id="btnEvaluate">
+              <i class="fa-solid fa-bolt"></i> EVALUATE LOAN APPLICATION
+            </button>
+          </form>
+        </div>
+
+        <!-- Decision Results Dashboard -->
+        <div class="decision-panel">
+          
+          <!-- Score Gauge Card -->
+          <div class="glass-panel score-card">
+            
+            <div class="score-gauge-container">
+              <svg class="gauge-svg" viewBox="0 0 160 160">
+                <defs>
+                  <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f43f5e" />
+                    <stop offset="50%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#10b981" />
+                  </linearGradient>
+                </defs>
+                <circle class="gauge-bg" cx="80" cy="80" r="68"></circle>
+                <circle class="gauge-fill" id="gaugeArc" cx="80" cy="80" r="68"></circle>
+              </svg>
+
+              <div class="score-display">
+                <div class="score-label">Credit Score</div>
+                <div class="score-value" id="scoreValue">742</div>
+                <div class="score-max">/ 850</div>
+              </div>
+            </div>
+
+            <div class="decision-badge-container">
+              <div class="decision-badge success" id="decisionBadge">
+                <i class="fa-solid fa-circle-check"></i> APPROVED
+              </div>
+              <div id="riskLevelText" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">
+                Risk Assessment: <span style="color: var(--success-emerald);" id="riskSpan">LOW RISK</span>
+              </div>
+
+              <!-- Probability Bar -->
+              <div class="probability-bar-container">
+                <div class="prob-labels">
+                  <span>Approval Probability: <strong id="probApproveText" style="color: var(--success-emerald);">78.5%</strong></span>
+                  <span>Rejection: <strong id="probRejectText" style="color: var(--danger-rose);">21.5%</strong></span>
+                </div>
+                <div class="prob-bar">
+                  <div class="prob-fill-approve" id="probApproveBar" style="width: 78.5%;"></div>
+                  <div class="prob-fill-reject" id="probRejectBar" style="width: 21.5%;"></div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Decision Summary Banner -->
+          <div class="glass-panel" style="padding: 1.25rem;">
+            <h3 style="font-size: 0.9rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.4rem; text-transform: uppercase;">
+              <i class="fa-solid fa-circle-info" style="color: var(--primary-cyan);"></i> Automated Underwriter Rationale
+            </h3>
+            <p id="summaryText" style="font-size: 0.9rem; color: var(--text-main); font-weight: 500;">
+              Loan Application Approved. Applicant demonstrates strong financial background, liquid checking balance, and healthy debt-to-income metrics.
+            </p>
+          </div>
+
+          <!-- Explainable AI (XAI) Factors -->
+          <div class="xai-section">
+            
+            <!-- Positive Drivers -->
+            <div class="factor-card positive">
+              <h4><i class="fa-solid fa-circle-plus"></i> Positive Financial Drivers</h4>
+              <ul class="factor-list" id="positiveList">
+                <li><i class="fa-solid fa-check"></i> Healthy checking account balance.</li>
+                <li><i class="fa-solid fa-check"></i> Home ownership stability.</li>
+                <li><i class="fa-solid fa-check"></i> Short loan repayment term.</li>
+              </ul>
+            </div>
+
+            <!-- Negative Risk Factors -->
+            <div class="factor-card negative">
+              <h4><i class="fa-solid fa-triangle-exclamation"></i> Identified Risk Factors</h4>
+              <ul class="factor-list" id="negativeList">
+                <li><i class="fa-solid fa-xmark"></i> Standard debt exposure.</li>
+              </ul>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 2: Model Performance & Analytics -->
+    <section id="tab-analytics" class="tab-content">
+      
+      <!-- Metrics Overview Cards -->
+      <div class="metrics-cards-grid" id="modelsCardsGrid">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="charts-grid">
+        
+        <!-- Model Metrics Comparison Bar Chart -->
+        <div class="glass-panel chart-card">
+          <h3 class="section-title"><i class="fa-solid fa-chart-column"></i> Classifier Performance Comparison</h3>
+          <div class="chart-wrapper">
+            <canvas id="chartModelComparison"></canvas>
+          </div>
+        </div>
+
+        <!-- Top Feature Importances -->
+        <div class="glass-panel chart-card">
+          <h3 class="section-title"><i class="fa-solid fa-network-wired"></i> Top 15 Feature Importances (Random Forest)</h3>
+          <div class="chart-wrapper">
+            <canvas id="chartFeatureImportance"></canvas>
+          </div>
+        </div>
+
+        <!-- Confusion Matrix Heatmap -->
+        <div class="glass-panel chart-card">
+          <h3 class="section-title"><i class="fa-solid fa-border-all"></i> Production Model Confusion Matrix</h3>
+          <div id="confusionMatrixContainer" style="display: flex; justify-content: center; align-items: center; height: 280px;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- ROC Curves Line Chart -->
+        <div class="glass-panel chart-card">
+          <h3 class="section-title"><i class="fa-solid fa-wave-square"></i> Receiver Operating Characteristic (ROC Curve)</h3>
+          <div class="chart-wrapper">
+            <canvas id="chartRocCurve"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 4: Documentation & System Architecture -->
+    <section id="tab-docs" class="tab-content">
+      <div class="glass-panel" style="padding: 2rem;">
+        <h2 class="section-title"><i class="fa-solid fa-book-open"></i> Dataset & Decision Engine Specification</h2>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1.5rem;">
+          <div>
+            <h3 style="color: var(--primary-cyan); font-weight: 700; margin-bottom: 0.75rem;">
+              German Credit Risk Benchmark
+            </h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 1rem;">
+              The dataset contains <strong>1,000 loan applicant records</strong> evaluated across key demographic and financial dimensions (Age, Gender, Employment Skill Level, Housing Status, Checking Account Balance, Savings Account Balance, Requested Credit Amount, Duration, Purpose).
+            </p>
+            <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+              Each applicant is classified into <code>good</code> (low credit risk, approved) or <code>bad</code> (high default risk, rejected) based on empirical bank underwriting records.
+            </p>
+          </div>
+
+          <div>
+            <h3 style="color: var(--accent-purple); font-weight: 700; margin-bottom: 0.75rem;">
+              Credit Scoring &amp; XAI Methodology
+            </h3>
+            <ul style="list-style-type: square; padding-left: 1.2rem; color: var(--text-muted); font-size: 0.9rem; line-height: 1.8;">
+              <li><strong>Scale Range</strong>: 300 to 850 (FICO-equivalent rating scale).</li>
+              <li><strong>ML Core</strong>: Random Forest Classifier trained with 5-Fold Stratified Cross-Validation.</li>
+              <li><strong>Approval Threshold</strong>: Credit Score &ge; 680 and Approval Probability &ge; 60%.</li>
+              <li><strong>Conditional Review</strong>: Score between 570 &amp; 679 (underwriter review).</li>
+              <li><strong>Rejection Threshold</strong>: Score &lt; 570 or High Risk flags.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="section-title" style="margin-top: 2rem;">
+          <i class="fa-solid fa-list-check"></i> Feature Data Dictionary
+        </h3>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature Name</th>
+                <th>Data Type</th>
+                <th>Description &amp; Categories</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Age</code></td>
+                <td>Numeric</td>
+                <td>Applicant age in years (18 - 90).</td>
+              </tr>
+              <tr>
+                <td><code>Sex</code></td>
+                <td>Categorical</td>
+                <td>Gender (<code>male</code>, <code>female</code>).</td>
+              </tr>
+              <tr>
+                <td><code>Job</code></td>
+                <td>Categorical (0-3)</td>
+                <td>0: Unskilled non-resident, 1: Unskilled resident, 2: Skilled, 3: Highly skilled.</td>
+              </tr>
+              <tr>
+                <td><code>Housing</code></td>
+                <td>Categorical</td>
+                <td>Property tenure (<code>own</code>, <code>rent</code>, <code>free</code>).</td>
+              </tr>
+              <tr>
+                <td><code>Checking account</code></td>
+                <td>Categorical</td>
+                <td>Status of checking account (<code>little</code>, <code>moderate</code>, <code>rich</code>, <code>NA</code>).</td>
+              </tr>
+              <tr>
+                <td><code>Saving accounts</code></td>
+                <td>Categorical</td>
+                <td>Status of savings account (<code>little</code>, <code>moderate</code>, <code>quite rich</code>, <code>rich</code>, <code>NA</code>).</td>
+              </tr>
+              <tr>
+                <td><code>Credit amount</code></td>
+                <td>Numeric (€)</td>
+                <td>Requested credit loan amount in euros (€200 to €20,000+).</td>
+              </tr>
+              <tr>
+                <td><code>Duration</code></td>
+                <td>Numeric (Months)</td>
+                <td>Repayment period in months (4 to 72 months).</td>
+              </tr>
+              <tr>
+                <td><code>Purpose</code></td>
+                <td>Categorical</td>
+                <td>Reason for loan (car, furniture/equipment, radio/TV, domestic appliances, repairs, education, business, vacation/others).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Automated Financial Credit &amp; Loan Decision Engine. Powered by Scikit-Learn &amp; FastAPI.</p>
+  </footer>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+</html>
