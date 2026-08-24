@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from credit_engine import CreditDecisionEngine
@@ -185,6 +185,10 @@ def serve_index():
         return FileResponse("index.html")
     return {"message": "Credit Engine API"}
 
+@app.get("/dashboard")
+def redirect_to_dashboard():
+    return FileResponse("index.html") if os.path.exists("index.html") else RedirectResponse(url="/")
+
 @app.get("/styles.css")
 def serve_css():
     if os.path.exists("styles.css"):
@@ -205,4 +209,15 @@ def serve_dataset_csv():
 
 if __name__ == "__main__":
     import uvicorn
+    import webbrowser
+    import threading
+
+    def open_browser():
+        webbrowser.open("http://localhost:8000/")
+
+    # Open browser automatically on server launch (only once, avoiding reloader loops)
+    if not os.environ.get("UVICORN_RELOADER_RUN"):
+        threading.Timer(1.5, open_browser).start()
+
     uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True)
+
