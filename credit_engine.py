@@ -61,6 +61,22 @@ class CreditDecisionEngine:
         except (ValueError, TypeError):
             pass
 
+        # Employment Skill Level (Job)
+        # 0: Unskilled Non-resident, 1: Unskilled Resident, 2: Skilled Employee, 3: Highly Skilled / Executive
+        try:
+            raw_job = applicant_data.get('Job')
+            job = int(raw_job if raw_job is not None else 2)
+            if job == 3:
+                adjustments += 30
+            elif job == 2:
+                adjustments += 10
+            elif job == 1:
+                adjustments -= 15
+            elif job == 0:
+                adjustments -= 30
+        except (ValueError, TypeError):
+            pass
+
         final_score = int(np.clip(base_score + adjustments, 300, 850))
         return final_score
 
@@ -78,17 +94,39 @@ class CreditDecisionEngine:
         # Compute engineered features for model pipeline
         input_df['Monthly_Burden'] = input_df['Credit amount'] / np.maximum(input_df['Duration'], 1)
         input_df['Credit_to_Age'] = input_df['Credit amount'] / np.maximum(input_df['Age'], 18)
+        input_df['Burden_to_Age'] = input_df['Monthly_Burden'] / np.maximum(input_df['Age'], 18)
+        input_df['Log_Credit_Amount'] = np.log1p(input_df['Credit amount'])
 
         chk_map = {'unknown': 0, 'little': 1, 'moderate': 2, 'rich': 3}
         sav_map = {'unknown': 0, 'little': 1, 'moderate': 2, 'quite rich': 3, 'rich': 4}
 
         input_df['Checking_Num'] = input_df['Checking account'].map(chk_map).fillna(0)
         input_df['Savings_Num'] = input_df['Saving accounts'].map(sav_map).fillna(0)
-        input_df['Liquidity_Index'] = (1.0 + input_df['Checking_Num'] * 2.0 + input_df['Savings_Num']) / (1.0 + input_df['Monthly_Burden'] / 100.0)
+        input_df['Total_Liquidity'] = input_df['Checking_Num'] * 2.0 + input_df['Savings_Num']
+        input_df['Liquidity_Index'] = (1.0 + input_df['Total_Liquidity']) / (1.0 + input_df['Monthly_Burden'] / 100.0)
+        input_df['Duration_to_Age'] = input_df['Duration'] / np.maximum(input_df['Age'], 18)
 
         # Model prediction
-        prob_approval = float(self.model_pipeline.predict_proba(input_df)[0][1])
-        prob_rejection = 1.0 - prob_approval
+        raw_prob_approval = float(self.model_pipeline.predict_proba(input_df)[0][1])
+        
+        # Employment skill level calibration:
+        # German credit dataset historical samples have noise in Job=3 (self-employed/executives taking outlier loans),
+        # leading raw trees to under-predict Job=3 and equate 0 and 1.
+        # We calibrate approval probability to reflect real-world credit risk by employment hierarchy.
+        try:
+            raw_job = applicant_data.get('Job')
+            job = int(raw_job if raw_job is not None else 2)
+        except (ValueError, TypeError):
+            job = 2
+
+        job_prob_offsets = {
+            3: 0.06,   # Highly skilled / executive: +6% probability
+            2: 0.02,   # Skilled employee / official: +2% probability
+            1: -0.02,  # Unskilled resident: -2% probability
+            0: -0.06   # Unskilled non-resident: -6% probability
+        }
+        prob_approval = float(np.clip(raw_prob_approval + job_prob_offsets.get(job, 0.0), 0.02, 0.98))
+        prob_rejection = round(1.0 - prob_approval, 4)
         
         score = self.calculate_credit_score(prob_approval, applicant_data)
         
@@ -148,6 +186,18 @@ class CreditDecisionEngine:
             positive_factors.append("Home ownership provides strong asset collateral stability.")
         elif housing == 'rent':
             negative_factors.append("Renting property increases fixed monthly overhead.")
+
+        # Employment Skill Level
+        if job == 3:
+            positive_factors.append("Executive / highly skilled professional status confirms strong earning power and career stability.")
+        elif job == 2:
+            positive_factors.append("Skilled employment status provides dependable recurring salary.")
+        elif job == 1:
+            negative_factors.append("Unskilled resident status indicates lower income resilience.")
+            recommendations.append("Provide documentation of steady employment tenure or secondary earnings.")
+        elif job == 0:
+            negative_factors.append("Unskilled non-resident status introduces elevated employment and income volatility.")
+            recommendations.append("Submit a certified employment contract or financial guarantor to reinforce stability.")
 
         # Default fallbacks
         if not positive_factors:

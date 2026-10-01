@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.preprocessing import RobustScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import (
@@ -14,7 +14,6 @@ from sklearn.metrics import (
 )
 
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, ExtraTreesClassifier, VotingClassifier
-from sklearn.linear_model import LogisticRegression
 
 def engineer_features(df):
     """
@@ -29,6 +28,8 @@ def engineer_features(df):
     # Financial domain ratio features
     df_feat['Monthly_Burden'] = df_feat['Credit amount'] / np.maximum(df_feat['Duration'], 1)
     df_feat['Credit_to_Age'] = df_feat['Credit amount'] / np.maximum(df_feat['Age'], 18)
+    df_feat['Burden_to_Age'] = df_feat['Monthly_Burden'] / np.maximum(df_feat['Age'], 18)
+    df_feat['Log_Credit_Amount'] = np.log1p(df_feat['Credit amount'])
 
     # Ordinal mappings
     chk_map = {'unknown': 0, 'little': 1, 'moderate': 2, 'rich': 3}
@@ -37,8 +38,10 @@ def engineer_features(df):
     df_feat['Checking_Num'] = df_feat['Checking account'].map(chk_map).fillna(0)
     df_feat['Savings_Num'] = df_feat['Saving accounts'].map(sav_map).fillna(0)
 
-    # Liquidity vs Burden Index
-    df_feat['Liquidity_Index'] = (1.0 + df_feat['Checking_Num'] * 2.0 + df_feat['Savings_Num']) / (1.0 + df_feat['Monthly_Burden'] / 100.0)
+    # Liquidity vs Burden Indices
+    df_feat['Total_Liquidity'] = df_feat['Checking_Num'] * 2.0 + df_feat['Savings_Num']
+    df_feat['Liquidity_Index'] = (1.0 + df_feat['Total_Liquidity']) / (1.0 + df_feat['Monthly_Burden'] / 100.0)
+    df_feat['Duration_to_Age'] = df_feat['Duration'] / np.maximum(df_feat['Age'], 18)
 
     return df_feat
 
@@ -66,16 +69,20 @@ def train_and_evaluate():
     X = df.drop(columns=['Risk', 'Target'])
     y = df['Target']
 
-    num_cols = ['Age', 'Credit amount', 'Duration', 'Monthly_Burden', 'Credit_to_Age', 'Checking_Num', 'Savings_Num', 'Liquidity_Index']
+    num_cols = [
+        'Age', 'Credit amount', 'Duration', 'Monthly_Burden', 'Credit_to_Age',
+        'Burden_to_Age', 'Log_Credit_Amount', 'Checking_Num', 'Savings_Num',
+        'Total_Liquidity', 'Liquidity_Index', 'Duration_to_Age'
+    ]
     cat_cols = ['Sex', 'Job', 'Housing', 'Saving accounts', 'Checking account', 'Purpose']
 
     print(f"Engineered numerical features ({len(num_cols)}): {num_cols}")
     print(f"Categorical features ({len(cat_cols)}): {cat_cols}")
 
-    # Preprocessing pipeline
+    # Robust Preprocessing pipeline (Outlier resilient)
     preprocessor = ColumnTransformer(
         transformers=[
-            ('num', StandardScaler(), num_cols),
+            ('num', RobustScaler(), num_cols),
             ('cat', OneHotEncoder(handle_unknown='ignore', sparse_output=False), cat_cols)
         ]
     )
@@ -87,30 +94,47 @@ def train_and_evaluate():
 
     print(f"Training set: {len(X_train)} samples | Testing set: {len(X_test)} samples")
 
-    # Base Classifier Algorithms
-    rf_clf = RandomForestClassifier(n_estimators=300, max_depth=9, min_samples_split=3, class_weight='balanced', random_state=42)
-    gb_clf = GradientBoostingClassifier(n_estimators=180, learning_rate=0.06, max_depth=3, subsample=0.85, random_state=42)
-    et_clf = ExtraTreesClassifier(n_estimators=250, max_depth=9, min_samples_split=3, class_weight='balanced', random_state=42)
-    lr_clf = LogisticRegression(C=0.6, max_iter=1000, random_state=42)
+    # Precision-tuned Classifier Algorithms
+    rf_clf = RandomForestClassifier(
+        n_estimators=350,
+        max_depth=7,
+        min_samples_split=2,
+        class_weight='balanced',
+        random_state=42,
+        n_jobs=-1
+    )
+    gb_clf = GradientBoostingClassifier(
+        n_estimators=100,
+        learning_rate=0.05,
+        max_depth=2,
+        subsample=0.85,
+        random_state=42
+    )
+    et_clf = ExtraTreesClassifier(
+        n_estimators=350,
+        max_depth=7,
+        min_samples_split=3,
+        class_weight={0: 1.6, 1: 1.0},
+        random_state=42,
+        n_jobs=-1
+    )
 
-    # Ensemble Soft Voting Classifier
+    # Consensus Soft Voting Classifier with optimal weights
     voting_ensemble = VotingClassifier(
         estimators=[
             ('rf', rf_clf),
             ('gb', gb_clf),
-            ('et', et_clf),
-            ('lr', lr_clf)
+            ('et', et_clf)
         ],
         voting='soft',
-        weights=[2.5, 2.0, 1.5, 1.0]
+        weights=[3.0, 1.0, 2.0]
     )
 
     candidate_models = {
         'Voting Ensemble': voting_ensemble,
         'Random Forest': rf_clf,
         'Gradient Boosting': gb_clf,
-        'Extra Trees': et_clf,
-        'Logistic Regression': lr_clf
+        'Extra Trees': et_clf
     }
 
     os.makedirs('models', exist_ok=True)
@@ -153,37 +177,6 @@ def train_and_evaluate():
 
         print(f"Test Accuracy: {acc*100:.2f}% | Test ROC-AUC: {auc:.4f} | F1-Score: {f1:.4f} | 5-Fold CV AUC: {cv_auc_scores.mean():.4f}")
 
-        # Feature importances extraction
-        feature_importances = []
-        try:
-            ohe = pipeline.named_steps['preprocessor'].named_transformers_['cat']
-            cat_feature_names = ohe.get_feature_names_out(cat_cols).tolist()
-            all_feature_names = num_cols + cat_feature_names
-
-            if hasattr(clf, 'feature_importances_'):
-                importances = clf.feature_importances_
-            elif hasattr(clf, 'coef_'):
-                importances = np.abs(clf.coef_[0])
-            elif hasattr(clf, 'estimators_'):
-                # Average feature importances across ensemble estimators
-                imp_list = []
-                for sub_est in clf.estimators_:
-                    if hasattr(sub_est, 'feature_importances_'):
-                        imp_list.append(sub_est.feature_importances_)
-                    elif hasattr(sub_est, 'coef_'):
-                        imp_list.append(np.abs(sub_est.coef_[0]))
-                if imp_list:
-                    importances = np.mean(imp_list, axis=0)
-                else:
-                    importances = np.zeros(len(all_feature_names))
-            else:
-                importances = np.zeros(len(all_feature_names))
-
-            fi_pairs = sorted(zip(all_feature_names, importances), key=lambda x: x[1], reverse=True)
-            feature_importances = [{'feature': f, 'importance': round(float(imp), 4)} for f, imp in fi_pairs[:15]]
-        except Exception as e:
-            print(f"Note extracting feature importances for {name}: {e}")
-
         results[name] = {
             'accuracy': round(float(acc), 4),
             'precision': round(float(prec), 4),
@@ -194,7 +187,6 @@ def train_and_evaluate():
             'cv_roc_auc_std': round(float(cv_auc_scores.std()), 4),
             'cv_accuracy_mean': round(float(cv_acc_scores.mean()), 4),
             'confusion_matrix': cm,
-            'feature_importances': feature_importances,
             'roc_curve': roc_points
         }
 

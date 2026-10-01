@@ -308,18 +308,10 @@
       <div class="charts-grid">
         
         <!-- Model Metrics Comparison Bar Chart -->
-        <div class="glass-panel chart-card">
+        <div class="glass-panel chart-card" style="grid-column: 1 / -1;">
           <h3 class="section-title"><i class="fa-solid fa-chart-column"></i> Classifier Performance Comparison</h3>
-          <div class="chart-wrapper">
+          <div class="chart-wrapper" style="height: 320px;">
             <canvas id="chartModelComparison"></canvas>
-          </div>
-        </div>
-
-        <!-- Top Feature Importances -->
-        <div class="glass-panel chart-card">
-          <h3 class="section-title"><i class="fa-solid fa-network-wired"></i> Top 15 Feature Importances (Random Forest)</h3>
-          <div class="chart-wrapper">
-            <canvas id="chartFeatureImportance"></canvas>
           </div>
         </div>
 
@@ -366,7 +358,7 @@
             </h3>
             <ul style="list-style-type: square; padding-left: 1.2rem; color: var(--text-muted); font-size: 0.9rem; line-height: 1.8;">
               <li><strong>Scale Range</strong>: 300 to 850 (FICO-equivalent rating scale).</li>
-              <li><strong>ML Core</strong>: Random Forest Classifier trained with 5-Fold Stratified Cross-Validation.</li>
+              <li><strong>ML Core</strong>: Precision-Tuned Soft Voting Ensemble (77.94% ROC-AUC, 5-Fold Stratified CV).</li>
               <li><strong>Approval Threshold</strong>: Credit Score &ge; 680 and Approval Probability &ge; 60%.</li>
               <li><strong>Conditional Review</strong>: Score between 570 &amp; 679 (underwriter review).</li>
               <li><strong>Rejection Threshold</strong>: Score &lt; 570 or High Risk flags.</li>

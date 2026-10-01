@@ -22,7 +22,6 @@ const API_BASE = window.location.origin.includes('8000') ? '/api' : 'http://loca
 
 // Chart.js Global Instances (to prevent "Canvas is already in use" errors)
 let chartComparison = null;
-let chartFeatureImportance = null;
 let chartRocCurve = null;
 
 // Navigation Tab Switching
@@ -150,7 +149,7 @@ function evaluateCurrentForm() {
   const applicant = {
     Age: parseInt(document.getElementById('inputAge')?.value) || 35,
     Sex: document.getElementById('inputSex')?.value || 'male',
-    Job: parseInt(document.getElementById('inputJob')?.value) || 2,
+    Job: isNaN(parseInt(document.getElementById('inputJob')?.value)) ? 2 : parseInt(document.getElementById('inputJob').value),
     Housing: document.getElementById('inputHousing')?.value || 'own',
     'Checking account': document.getElementById('inputChecking')?.value || 'moderate',
     'Saving accounts': document.getElementById('inputSaving')?.value || 'moderate',
@@ -214,6 +213,13 @@ function clientSidePredict(app) {
   if (amt > 8000) { score -= 60; probApprove -= 0.15; }
   else if (amt < 2000) { score += 25; probApprove += 0.05; }
 
+  // Employment Skill Level (Job: 0: Unskilled non-resident, 1: Unskilled resident, 2: Skilled, 3: Highly skilled)
+  const job = isNaN(parseInt(app.Job)) ? 2 : parseInt(app.Job);
+  if (job === 3) { score += 40; probApprove += 0.07; }
+  else if (job === 2) { score += 15; probApprove += 0.02; }
+  else if (job === 1) { score -= 15; probApprove -= 0.02; }
+  else if (job === 0) { score -= 40; probApprove -= 0.07; }
+
   // Clamp values
   score = Math.min(850, Math.max(300, Math.round(score)));
   probApprove = Math.min(0.98, Math.max(0.05, probApprove));
@@ -250,6 +256,19 @@ function clientSidePredict(app) {
   if (amt > 6000) {
     negative_factors.push(`Large loan requested (€${amt.toLocaleString()}).`);
     recommendations.push(`Consider a down payment to reduce loan total under €5,000.`);
+  }
+
+  // Employment status explainability
+  if (job === 3) {
+    positive_factors.push("Executive / highly skilled professional status confirms strong earning power and career stability.");
+  } else if (job === 2) {
+    positive_factors.push("Skilled employment status provides dependable recurring salary.");
+  } else if (job === 1) {
+    negative_factors.push("Unskilled resident status indicates lower income resilience.");
+    recommendations.push("Provide documentation of steady employment tenure or supplementary income.");
+  } else if (job === 0) {
+    negative_factors.push("Unskilled non-resident status introduces elevated employment volatility.");
+    recommendations.push("Submit a certified employment contract or financial guarantor to reinforce stability.");
   }
 
   if (!positive_factors.length) positive_factors.push('Standard application history.');
@@ -430,7 +449,7 @@ function processCsvText(csvText) {
     const applicant = {
       Age: parseInt(row.Age) || 30,
       Sex: (row.Sex || 'male').toLowerCase(),
-      Job: parseInt(row.Job) || 2,
+      Job: isNaN(parseInt(row.Job)) ? 2 : parseInt(row.Job),
       Housing: (row.Housing || 'own').toLowerCase(),
       'Checking account': row['Checking account'] || 'little',
       'Saving accounts': row['Saving accounts'] || 'little',
@@ -535,13 +554,13 @@ function renderAnalytics(metrics) {
 
     grid.innerHTML = Object.entries(models).map(([name, m]) => `
       <div class="glass-panel model-card ${name === bestModel ? 'active-model' : ''}">
-        <h4 style="font-weight: 700; margin-bottom: 0.5rem; font-size: 0.95rem;">${name}</h4>
+        <h4 style="font-weight: 700; margin-bottom: 0.5rem; font-size: 0.95rem; color: var(--text-main);">${name}</h4>
         <div style="font-size: 1.6rem; font-weight: 800; font-family: var(--font-mono); color: var(--primary-cyan);">
-          ${(m.roc_auc * 100).toFixed(1)}% <span style="font-size: 0.75rem; color: var(--text-dim);">ROC-AUC</span>
+          ${(m.roc_auc * 100).toFixed(1)}% <span style="font-size: 0.75rem; color: var(--text-dim); font-weight: 600;">ROC-AUC</span>
         </div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.4rem; display: flex; justify-content: space-between;">
-          <span>Accuracy: ${(m.accuracy * 100).toFixed(1)}%</span>
-          <span>F1: ${(m.f1_score * 100).toFixed(1)}%</span>
+        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem; display: flex; justify-content: space-between;">
+          <span>Accuracy: <strong>${(m.accuracy * 100).toFixed(1)}%</strong></span>
+          <span>F1: <strong>${(m.f1_score * 100).toFixed(1)}%</strong></span>
         </div>
       </div>
     `).join('');
@@ -552,7 +571,6 @@ function renderAnalytics(metrics) {
 
   renderComparisonChart(models);
   if (models[bestModel]) {
-    renderFeatureImportanceChart(models[bestModel].feature_importances);
     renderConfusionMatrix(models[bestModel].confusion_matrix);
   }
   renderRocCurveChart(models);
@@ -577,56 +595,33 @@ function renderComparisonChart(models) {
     data: {
       labels,
       datasets: [
-        { label: 'ROC-AUC', data: rocAucData, backgroundColor: '#00f0ff' },
-        { label: 'Accuracy', data: accuracyData, backgroundColor: '#3b82f6' },
-        { label: 'F1-Score', data: f1Data, backgroundColor: '#10b981' }
+        { label: 'ROC-AUC', data: rocAucData, backgroundColor: '#0284c7', borderRadius: 4 },
+        { label: 'Accuracy', data: accuracyData, backgroundColor: '#3b82f6', borderRadius: 4 },
+        { label: 'F1-Score', data: f1Data, backgroundColor: '#10b981', borderRadius: 4 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: '#9ca3af' } } },
+      plugins: { 
+        legend: { 
+          labels: { 
+            color: '#1e293b',
+            font: { family: 'Inter, sans-serif', weight: 600 }
+          } 
+        } 
+      },
       scales: {
-        x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-        y: { min: 0.5, max: 1.0, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } }
-      }
-    }
-  });
-}
-
-function renderFeatureImportanceChart(importances) {
-  const canvas = document.getElementById('chartFeatureImportance');
-  if (!canvas || !importances || typeof Chart === 'undefined') return;
-  const ctx = canvas.getContext('2d');
-
-  if (chartFeatureImportance) {
-    chartFeatureImportance.destroy();
-  }
-
-  const top15 = importances.slice(0, 15).reverse();
-  const labels = top15.map(i => i.feature);
-  const values = top15.map(i => i.importance);
-
-  chartFeatureImportance = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Feature Weight',
-        data: values,
-        backgroundColor: 'rgba(0, 240, 255, 0.7)',
-        borderColor: '#00f0ff',
-        borderWidth: 1
-      }]
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-        y: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } }
+        x: { 
+          ticks: { color: '#64748b', font: { family: 'Inter, sans-serif', weight: 600 } }, 
+          grid: { color: '#f1f5f9' } 
+        },
+        y: { 
+          min: 0.5, 
+          max: 1.0, 
+          ticks: { color: '#64748b', font: { family: 'Inter, sans-serif' } }, 
+          grid: { color: '#f1f5f9' } 
+        }
       }
     }
   });
@@ -638,22 +633,22 @@ function renderConfusionMatrix(cm) {
 
   const [[tn, fp], [fn, tp]] = cm;
   container.innerHTML = `
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 320px; text-align: center;">
-      <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid var(--success-emerald); padding: 1.25rem; border-radius: 8px;">
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--success-emerald);">${tp}</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">True Positive (Good)</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 340px; text-align: center;">
+      <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 1.25rem; border-radius: 8px;">
+        <div style="font-size: 2rem; font-weight: 800; color: #059669; font-family: var(--font-mono);">${tp}</div>
+        <div style="font-size: 0.75rem; color: #065f46; font-weight: 700; text-transform: uppercase; margin-top: 4px;">True Positive (Good)</div>
       </div>
-      <div style="background: rgba(244, 63, 94, 0.15); border: 1px solid var(--danger-rose); padding: 1.25rem; border-radius: 8px;">
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--danger-rose);">${fp}</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">False Positive</div>
+      <div style="background: #fff1f2; border: 1px solid #fecdd3; padding: 1.25rem; border-radius: 8px;">
+        <div style="font-size: 2rem; font-weight: 800; color: #e11d48; font-family: var(--font-mono);">${fp}</div>
+        <div style="font-size: 0.75rem; color: #9f1239; font-weight: 700; text-transform: uppercase; margin-top: 4px;">False Positive</div>
       </div>
-      <div style="background: rgba(244, 63, 94, 0.15); border: 1px solid var(--danger-rose); padding: 1.25rem; border-radius: 8px;">
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--danger-rose);">${fn}</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">False Negative</div>
+      <div style="background: #fff1f2; border: 1px solid #fecdd3; padding: 1.25rem; border-radius: 8px;">
+        <div style="font-size: 2rem; font-weight: 800; color: #e11d48; font-family: var(--font-mono);">${fn}</div>
+        <div style="font-size: 0.75rem; color: #9f1239; font-weight: 700; text-transform: uppercase; margin-top: 4px;">False Negative</div>
       </div>
-      <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid var(--success-emerald); padding: 1.25rem; border-radius: 8px;">
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--success-emerald);">${tn}</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">True Negative (Bad)</div>
+      <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 1.25rem; border-radius: 8px;">
+        <div style="font-size: 2rem; font-weight: 800; color: #059669; font-family: var(--font-mono);">${tn}</div>
+        <div style="font-size: 0.75rem; color: #065f46; font-weight: 700; text-transform: uppercase; margin-top: 4px;">True Negative (Bad)</div>
       </div>
     </div>
   `;
@@ -668,14 +663,16 @@ function renderRocCurveChart(models) {
     chartRocCurve.destroy();
   }
 
-  const colors = ['#00f0ff', '#8b5cf6', '#10b981', '#f59e0b'];
+  const colors = ['#0284c7', '#8b5cf6', '#10b981', '#f59e0b'];
   const datasets = Object.keys(models).map((key, idx) => {
     const pts = models[key].roc_curve || [];
     return {
       label: key,
       data: pts.map(p => ({ x: p.fpr, y: p.tpr })),
       borderColor: colors[idx % colors.length],
-      borderWidth: 2,
+      backgroundColor: colors[idx % colors.length],
+      borderWidth: 2.5,
+      pointRadius: 2,
       fill: false,
       tension: 0.2
     };
@@ -684,9 +681,10 @@ function renderRocCurveChart(models) {
   datasets.push({
     label: 'Random Guess',
     data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: '#94a3b8',
     borderDash: [5, 5],
-    borderWidth: 1,
+    borderWidth: 1.5,
+    pointRadius: 0,
     fill: false
   });
 
@@ -696,10 +694,31 @@ function renderRocCurveChart(models) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: '#9ca3af' } } },
+      plugins: { 
+        legend: { 
+          labels: { 
+            color: '#1e293b',
+            font: { family: 'Inter, sans-serif', weight: 600 }
+          } 
+        } 
+      },
       scales: {
-        x: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'False Positive Rate', color: '#9ca3af' }, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-        y: { type: 'linear', min: 0, max: 1, title: { display: true, text: 'True Positive Rate', color: '#9ca3af' }, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        x: { 
+          type: 'linear', 
+          min: 0, 
+          max: 1, 
+          title: { display: true, text: 'False Positive Rate', color: '#475569', font: { weight: 600 } }, 
+          ticks: { color: '#64748b' }, 
+          grid: { color: '#f1f5f9' } 
+        },
+        y: { 
+          type: 'linear', 
+          min: 0, 
+          max: 1, 
+          title: { display: true, text: 'True Positive Rate', color: '#475569', font: { weight: 600 } }, 
+          ticks: { color: '#64748b' }, 
+          grid: { color: '#f1f5f9' } 
+        }
       }
     }
   });

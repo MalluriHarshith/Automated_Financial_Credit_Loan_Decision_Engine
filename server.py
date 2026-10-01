@@ -52,7 +52,7 @@ def health_check():
     return {
         "status": "healthy",
         "engine_ready": engine is not None,
-        "model": "Random Forest Classifier",
+        "model": "Voting Ensemble Classifier",
         "dataset": "German Credit Risk Dataset (1,000 instances)"
     }
 
@@ -74,7 +74,7 @@ def predict_single_application(applicant: Dict[str, Any]):
         data_clean = {
             'Age': int(applicant.get('Age', 35)),
             'Sex': str(applicant.get('Sex', 'male')).lower(),
-            'Job': int(applicant.get('Job', 2)),
+            'Job': int(applicant.get('Job') if applicant.get('Job') is not None else 2),
             'Housing': str(applicant.get('Housing', 'own')).lower(),
             'Saving accounts': str(applicant.get('Saving accounts', applicant.get('Saving_accounts', 'little'))).lower(),
             'Checking account': str(applicant.get('Checking account', applicant.get('Checking_account', 'little'))).lower(),
@@ -119,7 +119,7 @@ async def batch_predict(file: UploadFile = File(...)):
             app_dict = {
                 'Age': int(row.get('Age', 30)),
                 'Sex': str(row.get('Sex', 'male')).lower(),
-                'Job': int(row.get('Job', 2)),
+                'Job': int(row.get('Job') if pd.notna(row.get('Job')) else 2),
                 'Housing': str(row.get('Housing', 'own')).lower(),
                 'Saving accounts': str(row.get('Saving accounts', 'little')).lower() if pd.notna(row.get('Saving accounts')) else 'unknown',
                 'Checking account': str(row.get('Checking account', 'little')).lower() if pd.notna(row.get('Checking account')) else 'unknown',
